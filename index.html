@@ -1,0 +1,300 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>투위미 • 42를 찾아서</title>
+<script>const mission={song:"내 이름을 불러줘",artists:["TWS","투어스"]}</script>
+<style>
+*{box-sizing:border-box;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;background:#b3edff;color:#50382f;font:700 clamp(14px,2.3vmin,20px) system-ui,sans-serif}canvas{display:block}
+button,#joy,#quest,#talk,article,#arrow{border:3px solid white;border-radius:32px;background:#fff9e9;box-shadow:0 4px #96552442,0 6px 14px #60391422;color:inherit;font:inherit;padding:.65em 1em}
+button{cursor:pointer}button:active{transform:translateY(3px)}#quest,#joy,#act,#talk,#menu,#arrow{position:fixed}#quest{left:3%;top:4%;padding:.55em 1.15em .7em;border-radius:22px;max-width:79%}small{display:block;color:#218b87;font-weight:900;margin-bottom:3px;font-size:.72em;letter-spacing:.08em}
+#menu{right:3%;top:4%;padding:.45em .8em}#joy,#act{bottom:max(6%,env(safe-area-inset-bottom));border-radius:50%;display:grid;place-items:center;padding:0}#joy{width:clamp(96px,21vmin,165px);aspect-ratio:1;left:5%;background:#fff7df70;border:3px solid #fffe;box-shadow:inset 0 0 0 7px #fff6,0 5px 12px #4322}
+#knob{width:51%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#fff,#ffe5ac);box-shadow:0 5px #cc9468,0 8px 9px #7234;border:3px solid white}
+#act,.go,#arrow{background:#ff825f;color:white;text-shadow:0 2px #9633;box-shadow:0 5px #c55740,0 8px 12px #6313}
+#act{right:6%;width:clamp(78px,16vmin,126px);aspect-ratio:1;font-weight:900;background:linear-gradient(#ffab70,#ff7055)}#act svg{display:block;width:2.25em;margin:auto auto .12em}
+#talk{bottom:5%;width:min(58%,700px);left:50%;transform:translateX(-50%);line-height:1.6;padding:1em 1.45em;border-radius:22px;background:#fffbef;cursor:pointer}#talk b{position:absolute;top:-1.35em;left:1em;background:#199f99;border:3px solid white;border-radius:24px;color:white;padding:.15em 1em}#talk span{float:right;color:coral}#talk button{margin:.45em .35em 0 0;font-size:.9em}
+#arrow{padding:.35em .75em;font-size:.85em;transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none}
+#shade{position:fixed;inset:0;background:#27384c88;display:grid;place-items:center}article{width:min(92%,460px);max-height:93dvh;overflow:auto;text-align:center;padding:1.3em;line-height:1.6}article,article *{touch-action:pan-y}h2,p{margin:.35em 0 .65em}article button{margin:.35em;font-size:.92em}#sample{background:#d8f4ff;border:2px dashed #87c6de;padding:.65em;border-radius:18px;margin:.7em auto}#sample strong{display:block;font-size:1.5em}#status{font-size:.85em;color:#a44733} [hidden]{display:none!important}
+@media(max-aspect-ratio:1/1){#talk{width:92%;bottom:28%}#quest{font-size:14px}}
+</style>
+<div id=boot role=status style="position:fixed;inset:0;display:grid;place-items:center;background:#c1efff;z-index:999;text-align:center"><article>이 화면에서는 게임 코드가 실행되지 않았어요.<br>파일 미리보기를 닫고 JavaScript를 허용하는 웹페이지에서 실행해 주세요.</article></div>
+<script>
+(function(){
+const overlay=document.getElementById('boot'),msg=overlay.firstElementChild
+msg.textContent='투위미 마을을 준비하고 있어요…'
+function fail(text){overlay.hidden=false;msg.textContent=text}
+window.addEventListener('error',e=>{if(!overlay.hidden&&e.message)fail('게임 시작 오류 · '+e.message)})
+window.checkGraphics=function(){
+if(!window.THREE){fail('3D 파일을 불러오지 못했어요. 인터넷 연결과 외부 스크립트 허용 여부를 확인해 주세요.');return false}
+return true
+}
+window.graphicsFailure=()=>fail('3D 화면(WebGL)을 열지 못했어요. Safari에서 게임 주소를 직접 열거나 다른 브라우저에서 시도해 주세요.')
+})()
+</script>
+<div id=quest></div><button id=menu aria-label="모험 수첩">☰</button><div id=arrow hidden></div>
+<div id=joy><div id=knob></div></div>
+<button id=act><div><svg viewBox="0 0 48 42" fill="white"><ellipse cx="7" cy="17" rx="5" ry="7" transform="rotate(-23 7 17)"/><ellipse cx="18" cy="9" rx="5" ry="7"/><ellipse cx="31" cy="9" rx="5" ry="7"/><ellipse cx="41" cy="17" rx="5" ry="7" transform="rotate(23 41 17)"/><path d="M10 30Q24 5 38 30Q44 44 24 39Q4 44 10 30"/></svg><div id=verb>다음</div></div></button>
+<div id=talk hidden></div><div id=shade hidden><article id=card></article></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+if(!checkGraphics())throw new Error('3D 파일을 불러오지 못했어요. 인터넷 연결과 외부 스크립트 설정을 확인해 주세요.');
+const T=THREE, S=new T.Scene(), C=new T.OrthographicCamera(-8,8,5,-5,.1,120), R=(()=>{try{return new T.WebGLRenderer({antialias:true})}catch(e){graphicsFailure();return null}})(),$=s=>document.getElementById(s)
+if(!R)throw new Error('WebGL을 열지 못했어요. Safari에서 게임 주소를 직접 열거나 다른 브라우저를 이용해 주세요.');
+R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();graphicsFailure()});document.body.prepend(R.domElement);R.setPixelRatio(Math.min(devicePixelRatio,1.75))
+S.background=new T.Color(0x9ee6ff);S.fog=new T.Fog(0xfff6dc,35,49)
+S.add(new T.HemisphereLight(0xfffaff,0xffdfc8,2.05))
+let sun=new T.DirectionalLight(0xfff4da,2);sun.position.set(-6,11,5);S.add(sun)
+let W,H
+onresize=()=>{H=Math.min(16,Math.max(10,11*innerHeight/innerWidth));W=H*innerWidth/innerHeight;Object.assign(C,{left:-W/2,right:W/2,top:H/2,bottom:-H/2});C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)};onresize()
+const mats={},geo={},pi=Math.PI,white=0xfffdf4,ink=0x301f2b,wood=0xba623b,blue=0x269fe6,red=0xff655b,gold=0xffbe39,mint=0x32c5aa
+function add(p,o,x=0,y=0,z=0){p.add(o);o.position.set(x,y,z);return o}
+function group(p,...a){return add(p,new T.Group(),...a)}
+function mesh(p,g,c,x,y,z,a,b,d){let m=add(p,new T.Mesh(g,typeof c==='object'?c:mats[c]??=new T.MeshStandardMaterial({color:c,roughness:.84})),x,y,z);m.scale.set(a,b,d);return m}
+let orb=new T.SphereGeometry(1,20,14),cube=new T.BoxGeometry(),tube=new T.CylinderGeometry(1,1,1,24)
+function ball(p,c,x,y,z,a,b=a,d=a){return mesh(p,orb,c,x,y,z,a,b,d)}
+function box(p,c,x,y,z,a,b,d){return mesh(p,cube,c,x,y,z,a,b,d)}
+function cyl(p,c,x,y,z,a,b){return mesh(p,tube,c,x,y,z,a,b,a)}
+function shadow(p,x,z,r){return ball(p,mats.sh??=new T.MeshBasicMaterial({color:0x592f17,transparent:true,opacity:.21,depthWrite:false}),x,.043,z,r,.012,r*.64)}
+function sign(p,str,x,y,z,w,h,bg='#fff7dc',fg='#74442e'){
+let a=document.createElement('canvas');a.width=512;a.height=Math.round(512*h/w);let g=a.getContext('2d'),l=a.height;g.fillStyle=bg;g.beginPath();g.roundRect(0,0,512,l,l*.34);g.fill();g.fillStyle=fg;g.font='900 '+l*.62+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(str,256,l*.60,462)
+let map=new T.CanvasTexture(a);map.colorSpace=T.SRGBColorSpace;let o=add(p,new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false})),x,y,z);o.scale.set(w,h,1);return o}
+function star(p,x,y,z,r,c=gold){let s=new T.Shape();for(let i=0;i<10;i++){let a=i*pi/5,b=i%2?.53:1;s[i?'lineTo':'moveTo'](Math.sin(a)*b,Math.cos(a)*b)}s.closePath();return mesh(p,geo.star??=new T.ExtrudeGeometry(s,{depth:.15,bevelThickness:.07,bevelSize:.06,bevelSegments:2}),c,x,y,z,r,r,r)}
+let world=group(S),train=group(S,70),forest=group(S,140),actors=[]
+const names=['나','햄탱이','기츄니','도쥬니','한빗','햇피','쪽','딸기']
+function friend(k,x,z){
+let root=group(S,x,0,z),p=group(root),head=group(p,0,1.42,0),fur=[0xffe5bb,white,white,0x62616a,0xfff4dd,white,white,0xca8051][k],ear=[mint,0xf98a35,0xf2b44e,fur,fur,white,0xffafbc,0xa65b37][k],feet=[]
+shadow(root,0,0,.7);ball(p,k===0?mint:fur,0,.57,0,.53,.52,.44)
+for(let i of [-1,1]){
+feet.push(ball(p,fur,i*.24,.21,.06,.235,.22,.285))
+ball(p,fur,i*.475,.56,.12,.16,.245,.17).rotation.z=i*.32
+if(k===4){ball(head,fur,i*.29,.84,0,.265,.67,.22).rotation.z=-i*.12;ball(head,0xffcfca,i*.3,.89,.14,.155,.51,.1)}
+else if(k===3||k===0){mesh(head,geo.ear??=new T.ConeGeometry(1,1,16),fur,i*.54,.57,0,.33,.77,.31).rotation.z=-i*.34;ball(head,0xffcdad,i*.59,.62,.145,.136,.19,.085).rotation.z=-i*.34}
+else{let flop=[2,5,7].includes(k);ball(head,flop?ear:fur,i*.64,.46,flop?.19:0,.3,flop?.41:.3,.26).rotation.z=i*.48;if(!flop)ball(head,ear,i*.64,.49,.14,.21,.215,.16)}
+if(k===4)for(let j=0;j<3;j++)ball(p,white,i*(.64+j*.07),.66+j*.16,-.17,.28,.11,.14).rotation.z=i*.56
+}
+ball(head,fur,0,0,0,.855,.737,.714);ball(head,k===3?0xffe1bc:k===7?0xffcc96:white,0,-.28,.06,.813,.474,.67)
+for(let i of [-1,1]){
+if(k===2)ball(head,0xffdb89,i*.395,.135,.435,.35,.52,.255)
+if(k===1||k===3)ball(head,k===1?gold:0xffdfad,i*.307,.16,.657,.112,.045,.044).rotation.z=i*.29
+let eye=ball(head,ink,i*.312,-.065,.686,.09,k===4?.16:.126,.065);(root.eyes??=[]).push(eye);eye.h=eye.scale.y
+ball(eye,white,-.22,.35,.9,.28,.21,.23)
+if(k!==3)ball(head,k===1?0xffdf52:0xffac99,i*.49,-.263,.594,.128,.077,.05)
+if(k===3||k===1)ball(head,ink,i*.36,.036,.702,.117,.031,.039).rotation.z=i*.14
+mesh(head,geo.smile??=new T.TorusGeometry(.073,.015,7,16,pi),0x824439,i*.073,-.295,.742,1,.77,1).rotation.z=pi
+}
+ball(head,k===2?0xd97879:k===1?gold:ink,0,-.26,.74,k===7?.14:.068,.048,.046)
+if(k===1)for(let i=-1;i<2;i++)ball(head,0xf66d38,i*.16,.59,.414,.061,.15,.085).rotation.x=-.68
+if(k===2)ball(head,wood,.32,-.237,.679,.027,.034,.03)
+if(k===5){ball(head,0x689aef,0,.705,0,.68,.36,.62);for(let i=-2;i<=2;i++)ball(head,0xff95bf,i*.26,.526,.406-Math.abs(i)*.067,.148,.143,.14);star(head,-.48,-.25,.66,.087,mint)}
+if(k===6)for(let i=-1;i<=1;i++)ball(head,white,i*.19,.69,0,.153,.165,.16)
+if(!k){box(p,0xad593b,0,.56,-.43,.64,.545,.3);box(p,0xf7a444,0,.59,-.59,.6,.39,.086);star(p,0,.57,-.66,.138,white);cyl(head,mint,0,.68,0,.49,.093);ball(head,mint,0,.72,0,.43,.206,.43);ball(head,gold,0,.933,0,.089);star(head,0,.78,.418,.115,gold)}
+if(k===7)root.scale.setScalar(.54)
+root.body=p;root.feet=feet;root.k=k;actors.push(root);return root}
+let seed=42,rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+function tree(p,x,z,s=1){
+let a=group(p,x,0,z);a.scale.setScalar(s);shadow(a,0,0,1.7);cyl(a,wood,0,1.3,0,.255,2.6)
+ball(a,0x48974e,0,2.35,0,1.46,1.19,1.4)
+for(let i of [-1,1])ball(a,0x75bf43,i*.67,2.82,.1,.99,1.1,1.18)
+ball(a,0x9dd942,0,3.5,0,1.14,1.2,1.13)
+for(let i=-1;i<=1;i++)ball(a,i?0xff8741:gold,i*.83,2.8+rnd(),1.12,.155)}
+function bush(p,x,z){ball(p,0x62b641,x,.21,z,.66,.56,.62);ball(p,0x9cd848,x+.38,.23,z+.18,.45,.41,.41);for(let i=0;i<3;i++)ball(p,i?white:gold,x+rnd()-.43,.55+rnd()*.18,z+.42,.086)}
+function bloom(p,x,z){let c=[white,0xff7f85,0xffcb20][Math.floor(rnd()*3)];for(let i=0;i<5;i++)ball(p,c,x+.095*Math.cos(i*1.257),.152+.08*Math.sin(i*1.257),z-.055*Math.sin(i*1.257),.079);ball(p,gold,x,.165,z+.035,.075)}
+function ground(p,c){box(p,c,0,-.21,-14,80,.4,80)}
+ground(world,0x9ed852);box(world,0xffd295,0,0,-10,6,.024,43)
+for(let j=0;j<23;j++){
+let z=8-1.68*j
+for(let i=-1;i<=1;i++)if((i+j+12)%3)ball(world,[0xffdfab,0xffe3b2,0xffdfaa][j%3],i*1.8+(rnd()-.5)*.76,.01,z+rnd()*.72,.66+rnd()*.26,.022,.47+rnd()*.24)
+for(let i of [-1,1]){box(world,white,i*3,.015,z,.27,.1,1.56);tree(world,i*(10+rnd()),z,1+rnd()*.48);bloom(world,i*(3.4+rnd()),z);if(j%4===0) bush(world,i*5.2,z)}}
+function house(x,z,k,c){
+let a=group(world,x,0,z)
+box(a,0xffdda0,0,1.59,0,5.4,3.2,3.3);box(a,wood,0,.24,0,5.55,.45,3.5)
+for(let i of [-1,1]){
+box(a,c,i*1.48,3.76,0,3.6,.38,4.3).rotation.z=-i*.47
+for(let j=-4;j<=4;j++)box(a,c,i*1.48,3.85,j*.51,3.61,.36,.43).rotation.z=-i*.47
+box(a,wood,i*1.74,1.64,1.7,1.24,1.48,.17);box(a,0x91e5f7,i*1.74,1.64,1.8,1,1.21,.08)
+box(a,white,i*1.74,1.64,1.89,.082,1.21,.08);box(a,white,i*1.74,1.64,1.89,1,.082,.08);box(a,c,i*1.74,.87,1.98,1.43,.31,.52)
+for(let j=-2;j<=2;j++)ball(a,j%2?gold:white,i*1.74+j*.24,1.11,2.05,.144)
+bush(a,i*2,.0+2.33)}
+let triangle=new T.Shape();triangle.moveTo(-2.83,3.12);triangle.lineTo(0,4.56);triangle.lineTo(2.83,3.12);triangle.closePath()
+mesh(a,geo.tri??=new T.ExtrudeGeometry(triangle,{depth:3.3,bevelEnabled:false}),0xffcf85,0,0,-1.65,1,1,1)
+for(let j=0;j<2;j++){let b=j?0xc2693d:0x89402b;box(a,b,0,.97,1.75+j*.12,1.69-j*.28,1.92,.18);ball(a,b,0,1.92,1.75+j*.12,.845-j*.14,.85-j*.14,.1)}
+ball(a,gold,.46,1.15,2,.105);if(k===2){for(let j=0;j<3;j++)mesh(a,new T.CircleGeometry(.45-j*.062,24,pi,pi),[0x52b768,white,red][j],0,2.31,2+j*.02,1,1,1);for(let j=-1;j<=1;j++)ball(a,ink,j*.14,2.16,2.06,.024,.042,.021)}
+else star(a,0,1.97,2,.31,c);box(a,0xffbe7f,0,.125,2.18,2,.25,.76)
+sign(a,names[k]+'의 집',0,3.14,2.14,2.12,.59)
+}
+for(let j=0;j<3;j++){
+let z=-3-j*8
+house(-6.45,z,2+j*2,[0xe24e52,0x47b995,0xff8851][j]);house(6.45,z,3+j*2===7?1:3+j*2,[0x519ce2,0xb181de,0xf9a737][j])
+for(let i of [-1,1]){
+tree(world,i*8,z+4.4,.96)
+for(let n=0;n<9;n++){let x=i*(4.6+n*.54);box(world,0xfff3cd,x,.44,z+5.36,.39,.87,.15);ball(world,0xfff3cd,x,.87,z+5.36,.195,.14,.08)}
+box(world,0xfff3cd,i*6.75,.45,z+5.37,4.8,.17,.17)
+let a=group(world,i*5.69,0,z+4.21);cyl(a,0x465867,0,1.27,0,.079,2.54);cyl(a,0x465867,0,.23,0,.18,.46);cyl(a,0x465867,0,2.47,0,.225,.18);ball(a,0xffde7f,0,2.8,0,.334);shadow(a,0,0,.4)
+}}
+for(let i=0;i<15;i++)tree(world,i*2.4-17,-32,1.6)
+for(let i of [-1,1]){for(let j=0;j<6;j++){tree(world,i*6,-22-j*1.8);bush(world,i*4,-21-j*1.6)}}
+let station=group(world,0,0,-25)
+box(station,0xffeac0,0,2,-1,10,4,2);box(station,0x438cbd,0,4,0,11,.55,4)
+box(station,0x234f77,0,2.91,2.54,3.86,.91,.12);box(station,0x2c4c71,0,1.4,.06,4.5,2.8,.1)
+for(let i of [-1,1]){box(station,blue,i*1.24,.78,1.41,.77,1.56,2.52);box(station,white,i*1.24,1.58,1.41,.8,.15,2.54);box(station,mint,i*1.24,1.68,2.25,.54,.06,.55);box(station,0xffb047,i*3.65,2,1,.5,4,.5)}
+let routes=[0,1].map(j=>{let p=group(station);sign(p,j?'★   42 방면':'M   247 방면',0,3.96,3.46,4.65,.96,j?'#078e85':'#235896','white')
+for(let i=0;i<6;i++){let y=3.04-(j?Math.abs(2-i):i%2)*.16,c=j?gold:blue;ball(p,white,i*.58-1.45,y,2.76,.116);if(i<5){let dy=j?(i<2?.16:-.16):i%2?.16:-.16;box(p,c,i*.58-1.16,y+dy/2,2.74,.61,.065,.07).rotation.z=Math.atan(dy/.58)}}return p})
+let player=friend(0,-.7,4.4),ham=friend(1,3.25,-6),friends=[friend(2,-3.7,.2),friend(3,3.7,.2),friend(4,-3.7,-7.8),friend(5,3.7,-7.8),friend(6,-3.7,-15.8)],dog=friend(7,-4.95,-15.5)
+function parcel(p,x,z){let a=group(p,x,0,z);shadow(a,0,0,.77);box(a,blue,0,.43,0,1.38,.76,.8);box(a,0x6edfff,0,.815,0,1.46,.19,.86);star(a,-.4,.43,.426,.24,white);sign(a,'24/7',.24,.45,.45,.73,.36,'#166398','white');return a}
+let gift=parcel(world,.25,.35)
+let lightstick=group(S)
+cyl(lightstick,white,0,.34,0,.082,.68);cyl(lightstick,blue,0,.92,0,.17,.62);ball(lightstick,0x91fbff,0,1.22,0,.18);star(lightstick,0,.96,.171,.12,white)
+let clouds=[];function seats(){
+box(train,0xffdfa2,0,2,-2,24,6,.2);box(train,0xbbdfef,0,-.1,1,32,.2,25)
+for(let i=-2;i<=2;i++){let x=i*4.25;box(train,wood,x,2.9,-1.8,4,2.75,.2);box(train,0x87dcfb,x,2.9,-1.67,3.82,2.55,.1);let cloud=group(train,x,0,-1.55);cloud.origin=x;clouds.push(cloud);ball(cloud,white,.7,2.4,0,1.1,.33,.06);ball(cloud,white,.54,2.6,0,.53,.44,.06)
+box(train,blue,x,.42,-.97,4.2,.81,1.68);box(train,0x559adf,x,1.15,-1.51,4.2,1.27,.32)
+for(let j of [-1,1]){box(train,red,x+j,4.86,.24,.148,1.4,.08);mesh(train,geo.ring??=new T.TorusGeometry(.26,.069,10,28),blue,x+j,4.14,.24,1,1,1)}}
+}seats()
+ground(forest,0x78bd62)
+for(let i=0;i<52;i++){let x=(i%2?1:-1)*(6.45+rnd()*6),z=6-i*.62;tree(forest,x,z,1+rnd()*1.3);bush(forest,x*.75,z);bloom(forest,x*.6,z);ball(forest,0xe7d9a2,rnd()*3-1.5,.01,z,.8,.053,.57)}
+for(let i=0;i<45;i++)star(forest,rnd()*10-5,rnd()*4,-rnd()*14,.035+rnd()*.058,0xffef88)
+// Small accessories
+let cam=actors[4].body
+box(cam,0xff98bc,0,.52,.48,.54,.33,.15);ball(cam,ink,0,.52,.56,.141,.141,.056);ball(cam,0x94dfff,.036,.55,.605,.049)
+let football=group(world,4.1,.335,1.42);ball(football,white,0,0,0,.328)
+for(let i=0;i<6;i++)ball(football,0x414456,.298*Math.cos(i*1.047),.298*Math.sin(i*1.047),.065,.099)
+ball(football,0x414456,0,.066,.299,.123,.123,.045);shadow(world,4.1,1.42,.365)
+for(let i of [-1,1])for(let j=0;j<16;j++){
+let x=i*(3.33+rnd()*.88),z=6-j*1.86
+for(let m=-1;m<2;m++)ball(world,0x79bc3e,x+.08*m,.08,z,.045,.14,.05).rotation.z=-m*.64}
+for(let i=0;i<2;i++){let a=group(world,-5.37+i*10.74,0,5.93);bush(a,0,0);bush(a,-.58,.31);bush(a,.69,.17)}
+// Batch static scenery by material and section
+function batch(parent){
+parent.updateMatrixWorld(true);let blocks={},inv=parent.matrixWorld.clone().invert(),simple=new T.SphereGeometry(1,10,8)
+function visit(o){if(o===gift||routes.includes(o)||clouds.includes(o))return
+if(o.isMesh&&!o.material.transparent){let mat=inv.clone().multiply(o.matrixWorld),g=o.geometry===orb?simple:o.geometry,key=g.id+'-'+o.material.id+'-'+Math.floor(mat.elements[14]/9);(blocks[key]??={g,list:[]}).list.push([o,mat])}
+o.children.forEach(visit)}
+visit(parent)
+for(let {g,list} of Object.values(blocks)){if(list.length<2)continue;let inst=new T.InstancedMesh(g,list[0][0].material,list.length);list.forEach(([o,m],i)=>{inst.setMatrixAt(i,m);o.removeFromParent()});parent.add(inst)}}
+batch(world);batch(forest);batch(train)
+let phase=0,dialog=[],done,keys={},dx=0,dz=0,t=0,last=0,moving=false,stick=null,boarding=0,locked=false
+const talk=$('talk'),shade=$('shade'),card=$('card'),joy=$('joy'),arrow=$('arrow'),verb=$('verb')
+function save(n){phase=n;try{localStorage.setItem('twimi42-'+mission.song,n)}catch{}}
+function stop(){dx=dz=0;keys={};stick=null;$('knob').style.transform=''}
+function say(lines,fn){stop();dialog=lines;done=fn;show()}
+function show(){if(!dialog.length){talk.hidden=true;let f=done;done=null;f?.();return}
+talk.hidden=false;let [k,s,opts]=dialog[0];talk.innerHTML='<b>'+names[k]+'</b>'+s+(opts?'<br>':'<span> ▾</span>')
+if(opts)for(let [label,f] of opts){let b=document.createElement('button');b.textContent=label;b.className='go';b.onclick=e=>{e.stopPropagation();f()};talk.append(b)}}
+function next(){if(dialog[0]&&!dialog[0][2]){dialog.shift();show()}}
+talk.onclick=next
+function meet(){say([[1,'찾았다! 내 상자! …헉, 너는 누구야? 이 도시엔 우리밖에 안 사는데.'],[0,'나도 모르겠어. 눈을 감았다 뜨니까 여기였어. 집에 돌아가고 싶은데 길을 모르겠어.'],[1,'내 이름은 햄탱이야. 오늘 우리 집에 저 파란 상자가 하나씩 왔거든.'],[1,'형들한테 말하러 가다가 넘어졌는데… 그때 떨어뜨렸나 봐. 안에 든 지도 좀 봐!'],[1,'숲속에 전설의 보물 ‘42’가 있대. 그걸 찾으면 네가 집에 돌아갈 방법도 알 수 있을지 몰라.'],[1,'우리랑 같이 모험을 떠나지 않을래?',[
+['응, 같이 가고 싶어!',agree],['아니, 난 가지 않을래.',()=>say([[1,'집으로 돌아가지 못할지도 모르는데 괜찮겠어?',[['음... 나도 같이 갈게.',agree]]]])]]]])}
+function agree(){say([[1,'좋아! 일단 기츄니 형한테 가자. 길은 형이 제일 잘 아니 지도를 보면 어디로 가야 할지 알 수 있을 거야. 난… 근처 맛집이라면 자신 있는데!']],()=>save(1))}
+const chats=[
+['햄탱이구나! ...응? 보물을 찾을 지도가 있다고?','지도 모서리에 작은 기차가 그려져 있어. 역으로 가기 전에 다 같이 모이자. 수박은 내가 챙길게!'],
+['어라, 기츄니 볼에 뭐가… 히히, 내 볼이지! 앗, 또 피하네.','잠깐! 스마트폰으로 지도를 확대했더니 기찻길이 하늘에서 뚝 끊겨 있어. 이거 보통 열차가 아닌데?'],
+['다들 응원봉 챙겼지? 너는 햄탱이랑 같이 쓰면 되겠다.','날아서 역까지 보고 왔어. 247 방면밖에 없던걸? 혹시 모르니까 지금 노선도를 찍어 둘게. 찰칵!'],
+['도쥬니 형이 무섭다면서 아까 내 모자 촉수를 꼭 붙잡더라니까!','기츄니도 왔네! 다 같이 가면 어디든 좋지. 마지막으로 쪽이랑 딸기를 데리러 가자!'],
+['딸기야, 새 친구한테 인사해야지. …사실 나도 낯선 곳은 조금 긴장돼. 그래도 내가 앞장설게.','햄탱아, 도시락 좀 들어 줄래? 제일 작은 건 네 디저트야. 자, 다들 역으로 출발!']]
+function panel(html){stop();shade.hidden=false;card.innerHTML=html}
+function closePanel(){shade.hidden=true;card.innerHTML=''}
+function openBox(){panel('<small>24/7　 WITH MINIME</small><svg viewBox="0 0 330 170" width="90%"><path fill="#46b9ee" d="M20 35L270 12 312 119 62 160Z"/><path fill="#148bc7" d="M40 45L265 25 292 112 69 143Z"/><g transform="rotate(-7 155 80)"><rect x="76" y="38" width="80" height="92" rx="13" fill="#ffda98"/><path d="M76 85H156M116 85Q74 49 116 85Q158 45 116 85L101 108M116 85L130 108" stroke="#f45554" stroke-width="6" fill="none"/><rect x="205" y="70" width="22" height="64" rx="6" fill="white"/><rect x="187" y="32" width="58" height="65" rx="14" fill="#8aeaff" stroke="white" stroke-width="5"/><text x="198" y="70" fill="#1065ad">24/7</text></g></svg><h2>파란 상자</h2>빨간 끈으로 묶은 지도와<br>푸른빛이 나는 응원봉이 들어 있어요.<p><button class=go id=inspect>지도를 펼쳐 보기</button></p>');$('inspect').onclick=()=>{closePanel();locked=true;runTo(ham,1.22,.68,()=>{locked=false;meet()})}}
+let runs=[]
+function runTo(a,x,z,f){runs.push({a,x,z,f})}
+let revealed=-10;function gate(){say([[2,'지도의 뒷면에 작은 글씨가 있어. “다른 차원으로 가는 문은, 너희의 빛으로 열릴 거야.”'],[2,'여기, 개찰구의 별 모양에 응원봉을 가까이 대 볼게.']],()=>{save(7);revealed=t;say([[4,'어? 아까 찍은 사진이랑 달라! 247 방면이 42 방면으로 바뀌었어. 노선도도 봐!'],[2,'이제 스트리밍 인증만 하면 숲으로 가는 열차를 탈 수 있어.']])})}
+function positionParty(){
+if(phase>=8){let x=phase===8?70:140;player.position.set(x,0,2.45);actors.slice(1).forEach((a,i)=>a.position.set(x+[-5,-3,-1,1,3,5,6.3][i]*(phase===8?1:.82),phase===8?.78:0,phase===8?-.52:(i%2?-2.45:-.18)));player.rotation.y=0}
+else if(phase>=6){actors.slice(1).forEach((a,i)=>a.position.set([-2.23,-2.17,2.23,-3.96,3.96,2.15,1.73][i],0,[-17.45,-22,-17.45,-16.08,-16.08,-22,-19.7][i]))}}
+function ride(){save(8);positionParty();say([[5,'문 닫힌다! 내 옆에 앉아. 창밖을 봐, 구름보다 높이 올라왔어!'],[3,'나 안 무섭거든? 잠깐만… 햇피야, 팔 좀 빌려 줘.'],[4,'하나, 둘… 딸기까지 여덟! 다 왔어. 저기 나무 사이로 빛이 보여.']],()=>{boarding=t;locked=true})}
+function arrive(){save(9);boarding=0;locked=false;positionParty();say([[1,'여기가 지도에 그려진 숲이야. 우리, 진짜 다른 차원에 온 거야!'],[0,'발밑에서 작은 빛이 하나씩 피어났다. 이 숲 어딘가에, 집으로 돌아갈 단서가 있을까?']],()=>{panel('<small>첫 번째 이야기 완료</small><h2>빛이 닿는 숲</h2><p>투위미와 함께 숲에 도착했어요.</p><button class=go onclick="closePanel()">숲 둘러보기</button>')})}
+function target(){return phase===0?gift:phase<6?friends[phase-1]:phase<8?station:null}
+function dist(){let a=target();return a?Math.hypot(player.position.x-a.position.x,player.position.z-a.position.z-(phase>=6?3.5:0)):99}
+function action(){if(!shade.hidden||locked)return;if(dialog.length)return next()
+if(phase===9)return notebook()
+if(dist()>2.22){say([[0,'표시가 있는 곳으로 조금 더 가까이 가 보자.']]);return}
+if(!phase)return openBox()
+if(phase<6){let k=phase+1;say(chats[phase-1].map(s=>[k,s]),()=>{save(phase+1);if(phase===6)positionParty()})}
+else if(phase===6)gate();else certify()}
+$('act').onclick=action
+function notebook(){if(locked||!shade.hidden)return;panel('<small>투위미　✦　모험 수첩</small><h2>42를 찾아서</h2><p>'+names.slice(1,7).map((n,i)=>(phase>i?'★ ':'☆ ')+n).join('　')+'</p>왼쪽 스틱을 밀어 이동하고 가까이에서<br>오른쪽 발바닥을 눌러 보세요.<p>방향키 또는 WASD　·　스페이스바</p><button onclick="if(confirm(\'진행 기록을 지우고 처음부터 시작할까요?\')){save(0);location.reload()}">처음부터</button><button class=go onclick="closePanel()">계속하기</button>')}
+$('menu').onclick=notebook
+function drag(e){if(stick!==e.pointerId)return;let b=joy.getBoundingClientRect(),r=b.width*.34,x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,l=Math.max(r,Math.hypot(x,y));dx=x/l;dz=y/l;$('knob').style.transform='translate('+dx*r+'px,'+dz*r+'px)'}
+joy.onpointerdown=e=>{if(stick===null&&!dialog.length&&!locked){stick=e.pointerId;try{joy.setPointerCapture(stick)}catch{};drag(e)}};joy.onpointermove=drag;joy.onpointerup=joy.onpointercancel=joy.onlostpointercapture=e=>{if(e.pointerId===stick)stop()}
+window.addEventListener('pointerup',e=>{if(e.pointerId===stick)stop()});onblur=stop;onkeydown=e=>{if(!shade.hidden||e.target.closest('button')&&dialog[0]?.[2])return;if(['Space','Enter','KeyE'].includes(e.code)){e.preventDefault();if(!e.repeat)action()}else keys[e.code]=1};onkeyup=e=>delete keys[e.code]
+try{phase=Number(localStorage.getItem('twimi42-'+mission.song))||0}catch{}
+if(!phase)say([[0,'분명 방금까지 내 방이었는데… 눈을 한 번 감았다 뜨니 처음 보는 마을에 와 있었다.'],[0,'아무도 없나? 저기 길 한가운데 파란 상자가 떨어져 있어. 가까이 가 보자.']])
+else if(phase===8)ride()
+else{positionParty();if(phase<8)player.position.set(0,0,target().position.z+(phase>=6?5:2.6))}
+let sparks=[]
+for(let i=0;i<65;i++){let a=star(forest,rnd()*11-5.5,rnd()*3.5,-rnd()*15+4,.06+rnd()*.06,0xffef88);a.base=a.position.y;sparks.push(a)}
+let marker=star(S,0,0,0,.31),cameraFocus=new T.Vector3()
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
+function loop(ms){
+t=ms/1000;let dt=Math.min(.055,t-last);last=t
+let x=dx+(keys.ArrowRight||keys.KeyD||0)-(keys.ArrowLeft||keys.KeyA||0),z=dz+(keys.ArrowDown||keys.KeyS||0)-(keys.ArrowUp||keys.KeyW||0),l=Math.hypot(x,z),P=player.position
+moving=l>.1&&!dialog.length&&shade.hidden&&!locked
+if(moving){
+let speed=dt*4.9/Math.max(1,l),nx=P.x+x*speed,nz=P.z+z*speed
+if(phase===9){P.x=clamp(nx,137,143);P.z=clamp(nz,-7,4)}
+else{P.x=clamp(nx,-4.35,4.35);P.z=clamp(nz,-21.9,6)}
+if(phase<9)for(let npc of [...friends,dog,...(!phase?[gift]:[])]){
+let u=P.x-npc.position.x,v=P.z-npc.position.z,d=Math.hypot(u,v),r=npc===dog?.84:1.2
+if(d<r&&d>.001){P.x=clamp(npc.position.x+r*u/d,-4.35,4.35);P.z=clamp(npc.position.z+r*v/d,-21.9,6)}}
+player.rotation.y=Math.atan2(x,z)
+}
+for(let r of [...runs]){let q=r.a.position,u=r.x-q.x,v=r.z-q.z,d=Math.hypot(u,v);if(d<=dt*5){q.set(r.x,0,r.z);runs.splice(runs.indexOf(r),1);r.f()}else{q.x+=dt*5*u/d;q.z+=dt*5*v/d}}
+if(phase>0&&phase<6){let q=ham.position,u=P.x+1.1-q.x,v=P.z+.88-q.z,d=Math.hypot(u,v);if(d>.19){q.x+=u/d*dt*5.2;q.z+=v/d*dt*5.2}}
+for(let a of actors){let walk=(a===player&&moving)||(a===ham&&(runs.length||moving&&phase>0&&phase<6));a.body.position.y=walk?Math.abs(Math.sin(t*12))*.149:.025*Math.sin(t*3+a.k);a.body.rotation.z=walk?.067*Math.sin(t*12):0;a.feet.forEach((o,i)=>o.position.z=.06+(walk?.18*Math.sin(t*12+i*pi):0));for(let eye of a.eyes)eye.scale.y=(t+a.k*.63)%4<.115?.015:eye.h}
+gift.visible=!phase;gift.position.y=.12+.09*Math.sin(t*3);routes[0].visible=phase<7;routes[1].visible=phase>=7
+lightstick.visible=phase===7
+let reveal=clamp((t-revealed)*1.7,0,1)
+lightstick.position.set(-1.25-.52*(1-reveal),1.69+.08*Math.sin(t*3)+.43*(1-reveal),-22.76)
+routes[1].visible=phase===7&&reveal===1;routes[0].visible=phase<7||phase===7&&reveal<1
+routes[1].scale.x=1+Math.sin(clamp((t-revealed-.6)*1.55,0,1)*pi)*.13
+if(phase===8){clouds.forEach(c=>c.position.x=c.origin+1.05*Math.sin(t*1.5));train.position.x=70+.028*Math.sin(t*6);train.position.y=.025*Math.sin(t*9)}
+let focus=phase>=8?new T.Vector3(phase===8?70:P.x*.6+56,1,phase===8?1:P.z-1):new T.Vector3(clamp(P.x*.74,-3,3),1,P.z-(phase>=6&&P.z< -18?2.72:1.55))
+if(dialog.length&&phase<6&&dialog[0][0]>0)focus.lerp(actors[dialog[0][0]].position,.42)
+if(ms<100||cameraFocus.distanceTo(focus)>18)cameraFocus.copy(focus);else cameraFocus.lerp(focus,1-Math.exp(-dt*7))
+C.position.copy(cameraFocus).add(new T.Vector3(0,phase===8?6:14,24));C.lookAt(cameraFocus);C.zoom=phase===8?Math.min(1,W/14):phase>=6?1:dialog.length?1.18:1;C.updateProjectionMatrix();C.updateMatrixWorld()
+world.visible=phase<8;train.visible=phase===8;forest.visible=phase===9;let a=target(),near=dist()<=2.22
+marker.visible=!(phase>=6&&near)&&!!a&&!dialog.length&&!locked;arrow.hidden=!marker.visible
+if(marker.visible){marker.position.copy(a.position);marker.position.y=(phase===0?1.67:phase<6?2.97:2.27)+.13*Math.sin(t*4);if(phase>=6)marker.position.z+=2.7;marker.rotation.y=.63*Math.sin(t*2)
+let v=marker.position.clone().project(C),u=50+50*v.x,b=50-50*v.y
+arrow.style.left=clamp(u,14,86)+'%';arrow.style.top=clamp(b-8,19,72)+'%';arrow.textContent=near?'가까이 왔어요':(u<10?'← ':u>90?'→ ':b<12?'↑ ':b>80?'↓ ':'')+(phase===0?'파란 상자':phase<6?names[phase+1]:'개찰구')+'  '+Math.ceil(dist())+'m'}
+let goal=phase===0?'파란 상자 살펴보기':phase<6?names[phase+1]+' 만나기':phase===6?'개찰구에 응원봉 대기':phase===7?'스트리밍 인증하기':phase===8?'차원을 건너는 중':'숲에 도착했어요'
+if($('quest').dataset.g!==goal){$('quest').dataset.g=goal;$('quest').innerHTML='<small>✦　'+(phase<6?'투위미 마을　·　'+phase+' / 6':phase<8?'마을역':phase===8?'42 방면':'빛이 닿는 숲')+'</small>'+goal}
+verb.textContent=dialog.length?dialog[0][2]?'선택':'다음':phase===9?'수첩':!near?'힌트':phase===0?'열기':phase<6?'대화':phase===6?'비추기':'인증'
+if(boarding){let r=t-boarding;R.domElement.style.opacity=Math.abs(1-r/1.5);if(r>1.5){R.domElement.style.opacity=1;arrive()}}
+if(phase===9)sparks.forEach((a,i)=>{a.position.y=a.base+Math.sin(t+i)*.44;a.rotation.y=t+i});R.render(S,C);$('boot').hidden=true;requestAnimationFrame(loop)}
+requestAnimationFrame(loop)
+function certify(){
+panel('<small>42 방면　·　승차 확인</small><h2>스트리밍 인증</h2>곡명과 가수, 일시정지 버튼이 함께 보이는<br>재생 화면을 첨부해 주세요.<div id=sample><small>화면 예시</small>'+mission.song+'<br>'+mission.artists.join(' 또는 ')+'<strong>◀　❚❚　▶</strong></div><div id=status>사진은 기기 안에서만 확인해요.</div><input hidden type=file id=photo accept="image/*"><button id=cancel onclick="closePanel()">닫기</button><button id=choose class=go>사진 첨부</button>')
+$('choose').onclick=()=>$('photo').click()
+$('photo').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.value='';let status=$('status');status.textContent='사진을 읽고 있어요…';$('choose').disabled=true
+try{let res=await check(f,status);if(!status.isConnected)return
+if(res.every(Boolean)){status.textContent='인증 완료! 탑승할 수 있어요.';$('choose').textContent='열차 타기';$('choose').onclick=()=>{closePanel();ride()}}
+else status.textContent='다시 확인해 주세요 — '+['곡명','가수명','일시정지 표시'].filter((s,i)=>!res[i]).join(', ')}
+catch(err){console.error(err);status.textContent='사진 또는 인식 모듈을 읽지 못했어요. 연결을 확인한 뒤 PNG 또는 JPG로 다시 시도해 주세요.'}finally{if(status.isConnected)$('choose').disabled=false}}}
+// Look for two similarly sized vertical strokes with a clear gap.
+function pauseIcon(g,w,h){
+let pix=g.getImageData(0,0,w,h).data,m=new Uint8Array(w*h)
+for(let i=0;i<m.length;i++)m[i]=(pix[i*4]*3+pix[i*4+1]*6+pix[i*4+2])/10
+for(let flip of [1,-1]){
+let bars=[]
+for(let y=0;y<h-16;y+=3)for(let x=2;x<w-5;x++){
+let i=y*w+x;if((m[i]-m[i-2])*flip<62)continue
+let j=x+2;while(j<w-1&&j-x<w*.052&&(m[y*w+j]-m[i-2])*flip>46)j++
+let bw=j-x;if(bw<Math.max(3,w*.004)||bw>=w*.052)continue
+let mid=x+(bw>>1),good=r=>(m[r*w+mid]-m[r*w+x-2])*flip>53&&(m[r*w+mid]-m[r*w+j+1])*flip>53
+if(!good(y)||y>=3&&good(y-3))continue
+let end=y;while(end<h&&good(end))end++
+let bh=end-y;if(bh<Math.max(15,w*.026)||bh/bw<1.86||bh/bw>6.2||bh>w*.19)continue
+for(let b of bars)if(Math.abs(b.y-y)<bh*.13&&Math.abs(b.bh-bh)<bh*.13&&Math.abs(b.bw-bw)<=bw*.32+1&&Math.abs(x-b.x)>bw*1.35&&Math.abs(x-b.x)<bw*3.6)return true
+bars.push({x,y,bh,bw})
+}}
+return false}
+let worker
+async function check(f,status){
+let img=new Image(),url=URL.createObjectURL(f);img.src=url;await img.decode();URL.revokeObjectURL(url)
+let a=document.createElement('canvas'),w=a.width=Math.min(1440,Math.max(img.width,1000)),h=a.height=Math.round(w*img.height/img.width),g=a.getContext('2d',{willReadFrequently:true})
+g.drawImage(img,0,0,w,h);let pause=pauseIcon(g,w,h)
+status.textContent='곡명과 가수명을 확인하고 있어요…'
+if(!window.Tesseract)throw new Error('OCR unavailable');if(!worker)worker=await Tesseract.createWorker('kor+eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0/tesseract-core-lstm.wasm.js',cacheMethod:'none'})
+await worker.setParameters({tessedit_pageseg_mode:'11'})
+let norm=s=>s.toUpperCase().replace(/[^A-Z0-9가-힣]/g,''),txt=norm((await worker.recognize(a)).data.text)
+return [txt.includes(norm(mission.song)),mission.artists.some(s=>txt.includes(norm(s))),pause]}
+
+</script></html>
