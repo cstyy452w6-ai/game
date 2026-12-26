@@ -261,7 +261,7 @@ if(boarding){let r=t-boarding;R.domElement.style.opacity=Math.abs(1-r/1.5);if(r>
 if(phase===9)sparks.forEach((a,i)=>{a.position.y=a.base+Math.sin(t+i)*.44;a.rotation.y=t+i});R.render(S,C);$('boot').hidden=true;requestAnimationFrame(loop)}
 requestAnimationFrame(loop)
 function certify(){
-panel('<small>42 방면　·　승차 확인</small><h2>스트리밍 인증</h2>곡명과 가수, 일시정지 버튼이 함께 보이는<br>재생 화면을 첨부해 주세요.<div id=sample><small>화면 예시</small>'+mission.song+'<br>'+mission.artists.join(' 또는 ')+'<strong>◀　❚❚　▶</strong></div><div id=status>사진은 기기 안에서만 확인해요.</div><input hidden type=file id=photo accept="image/*"><button id=cancel onclick="closePanel()">닫기</button><button id=choose class=go>사진 첨부</button>')
+panel('<small>42 방면　·　승차 확인</small><h2>스트리밍 인증</h2>곡명과 가수, 일시정지 버튼이 함께 보이는<br>재생 화면을 첨부해 주세요.<div id=sample><small>화면 예시</small>'+mission.song+'<br>'+mission.artists.join(' 또는 ')+'<strong>❚❚</strong></div><div id=status>사진은 기기 안에서만 확인해요.</div><input hidden type=file id=photo accept="image/*"><button id=cancel onclick="closePanel()">닫기</button><button id=choose class=go>사진 첨부</button>')
 $('choose').onclick=()=>$('photo').click()
 $('photo').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.value='';let status=$('status');status.textContent='사진을 읽고 있어요…';$('choose').disabled=true
 try{let res=await check(f,status);if(!status.isConnected)return
